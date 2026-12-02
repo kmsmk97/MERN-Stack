@@ -1,17 +1,34 @@
 {
-  "name": "mern-stack-",
+  "name": "mern-stack-users",
   "version": "1.0.0",
-  "description": "MERN Stack CRUD Project",
+  "description": "Modern MERN Stack User Management System with CRUD Operations",
   "main": "app.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "nodemon app.js"
+    "start": "node app.js",
+    "dev": "nodemon app.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
   },
+  "keywords": [
+    "mern",
+    "mongodb",
+    "express",
+    "react",
+    "nodejs",
+    "crud"
+  ],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^16.6.1",
     "express": "^4.21.2",
-    "mongoose": "^8.9.6",
+    "mongoose": "^8.9.6"
+  },
+  "devDependencies": {
     "nodemon": "^3.1.9"
+  },
+  "engines": {
+    "node": ">=14.0.0",
+    "npm": ">=6.0.0"
   }
 }

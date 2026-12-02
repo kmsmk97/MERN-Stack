@@ -1,122 +1,222 @@
-const User = require("../Model/UserModel"); //Conect Model
+const User = require("../Model/UserModel");
 
-const getAllUsers = async (req, res,next) => {
-    
-    let users;
-
-    //Get all users********************************
-    try{
-        users = await User.find();
-    }catch(err){
-        console.log(err);
+// Get all users
+const getAllUsers = async (req, res, next) => {
+    try {
+        const users = await User.find().sort({ createdAt: -1 });
+        
+        return res.status(200).json({
+            success: true,
+            count: users.length,
+            data: users
+        });
+    } catch (err) {
+        console.error("Error fetching users:", err);
+        return res.status(500).json({
+            success: false,
+            message: "Error fetching users",
+            error: err.message
+        });
     }
-
-    //If users not found
-
-    if(!users){
-        return res.status(404).json({messege:"User not found"});
-    }
-
-    //Display function
-    return res.status(200).json({users});
 };
 
-//Insert Data ***************************
-const addUsers = async (req, res,next) =>{
+// Add new user
+const addUsers = async (req, res, next) => {
+    try {
+        const { name, email, age, address } = req.body;
 
-    const {name,gmail,age,address} = req.body;
-
-    let users;
-
-    try{
-
-        users = new User ({name,gmail,age,address});
-        await users.save();
-
-    }catch(err){
-        console.log(err);
-    }
-
-    //Not insert users
-
-    if(!users){
-        return res.status(404).json ({messege: "Unable to add users"});
-    }
-    return res.status(200).json({users});
-}
-
-//Get user details by ID
-//Function creatiom
-const getById = async (req,res,next) =>{
-    const id = req.params.id;
-
-    let user;
-
-    try{
-        user = await User.findById(id);
-    }catch(err){
-        console.log(err);
-    }
-
-    //If not displayed
-
-    if(!user){
-        return res.status(404).json ({messege: "User not available"});
-    }
-    return res.status(200).json({user});
-
-
-}
-
-//Update data
-const updateUser = async (req,res,next) => {
-    const id = req.params.id;
-
-    const {name,gmail,age,address} = req.body;
-
-    let users;
-
-    try{
-
-        users = await User.findByIdAndUpdate(
-            id, {name:name, gmail: gmail, age:age, address:address});
-            users = await users.save();
-
-    }catch(err){
-        console.log(err);
-    }
-
-       //If not displayed
-
-       if(!users){
-        return res.status(404).json ({messege: "Unable to update since no user by ID"});
-    }
-    return res.status(200).json({users});
-    }
-    //Delete User Details
-    const deleteUser = async (req,res,next) => {
-        const id = req.params.id;
-
-        let user;
-
-        try{
-            user = await User.findByIdAndDelete(id);
-        }catch(err){
-            console.log(err);
+        // Validation
+        if (!name || !email || !age || !address) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide all required fields: name, email, age, and address"
+            });
         }
 
-        //If not
-        
-       if(!user){
-        return res.status(404).json ({messege: "Unable to detele"});
-    }
-    return res.status(200).json({user});
-    
+        // Check if user already exists
+        const existingUser = await User.findOne({ email });
+        if (existingUser) {
+            return res.status(400).json({
+                success: false,
+                message: "User with this email already exists"
+            });
+        }
 
+        const user = new User({ name, email, age, address });
+        await user.save();
+
+        return res.status(201).json({
+            success: true,
+            message: "User created successfully",
+            data: user
+        });
+    } catch (err) {
+        console.error("Error adding user:", err);
+        
+        // Handle validation errors
+        if (err.name === "ValidationError") {
+            const messages = Object.values(err.errors).map(e => e.message);
+            return res.status(400).json({
+                success: false,
+                message: "Validation error",
+                errors: messages
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Error adding user",
+            error: err.message
+        });
+    }
 };
 
-exports.getById = getById;
-exports.getAllUsers = getAllUsers;
-exports.addUsers = addUsers;
-exports.updateUser = updateUser;
-exports.deleteUserr = deleteUser;
+// Get user by ID
+const getById = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+
+        const user = await User.findById(id);
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            data: user
+        });
+    } catch (err) {
+        console.error("Error fetching user:", err);
+        
+        // Handle invalid ObjectId
+        if (err.kind === "ObjectId") {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid user ID"
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Error fetching user",
+            error: err.message
+        });
+    }
+};
+
+// Update user
+const updateUser = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const { name, email, age, address } = req.body;
+
+        // Check if user exists
+        let user = await User.findById(id);
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        // Check if email is being changed and if it already exists
+        if (email && email !== user.email) {
+            const existingUser = await User.findOne({ email });
+            if (existingUser) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Email already in use"
+                });
+            }
+        }
+
+        // Update user
+        user = await User.findByIdAndUpdate(
+            id,
+            { name, email, age, address },
+            { new: true, runValidators: true }
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "User updated successfully",
+            data: user
+        });
+    } catch (err) {
+        console.error("Error updating user:", err);
+        
+        // Handle validation errors
+        if (err.name === "ValidationError") {
+            const messages = Object.values(err.errors).map(e => e.message);
+            return res.status(400).json({
+                success: false,
+                message: "Validation error",
+                errors: messages
+            });
+        }
+
+        // Handle invalid ObjectId
+        if (err.kind === "ObjectId") {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid user ID"
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Error updating user",
+            error: err.message
+        });
+    }
+};
+
+// Delete user
+const deleteUser = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+
+        const user = await User.findByIdAndDelete(id);
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "User deleted successfully",
+            data: user
+        });
+    } catch (err) {
+        console.error("Error deleting user:", err);
+        
+        // Handle invalid ObjectId
+        if (err.kind === "ObjectId") {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid user ID"
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Error deleting user",
+            error: err.message
+        });
+    }
+};
+
+module.exports = {
+    getAllUsers,
+    addUsers,
+    getById,
+    updateUser,
+    deleteUser
+};
